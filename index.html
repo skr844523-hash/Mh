@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ELITE V140 | نظام الحيتان المطور</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        
+        :root {
+            --main: #3b82f6; --gold: #fbbf24; --bg: #010409;
+            --card: #0d1117; --green: #2ecc71; --red: #e74c3c;
+            --border: #30363d;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif; background: var(--bg); color: #e6edf3;
+            margin: 0; user-select: none; overflow-x: hidden;
+        }
+
+        /* الهيدر */
+        .status-header {
+            padding: 20px; background: linear-gradient(180deg, #0d1117 0%, transparent 100%);
+            display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border);
+        }
+        .rank-badge { padding: 5px 15px; border-radius: 50px; font-size: 11px; font-weight: bold; border: 1px solid rgba(251,191,36,0.3); }
+
+        .section { display: none; padding-bottom: 120px; animation: fadeIn 0.4s ease; }
+        .section.active { display: block; }
+
+        /* كروت الأكواد */
+        .card { background: var(--card); border-radius: 20px; padding: 20px; margin: 15px; border: 1px solid var(--border); position: relative; }
+        .vip-exclusive { border: 1px solid var(--gold); box-shadow: 0 0 15px rgba(251,191,36,0.1); }
+        .code-box { background: #000; padding: 25px; border-radius: 15px; text-align: center; font-size: 35px; font-weight: 900; color: var(--gold); margin: 15px 0; border: 1px solid #1e293b; }
+        .blurred { filter: blur(22px); opacity: 0.2; }
+
+        /* كروت المتجر الملونة */
+        .pack-card { border-radius: 25px; padding: 25px; margin: 15px; position: relative; overflow: hidden; transition: 0.3s; }
+        .feature-item { font-size: 11px; margin: 6px 0; display: flex; align-items: center; gap: 8px; }
+        .price-big { font-size: 30px; font-weight: 900; margin: 10px 0; display: block; }
+        .old-price { font-size: 14px; text-decoration: line-through; opacity: 0.5; margin-right: 8px; }
+
+        /* التنقل */
+        nav { position: fixed; bottom: 20px; left: 20px; right: 20px; background: rgba(13,17,23,0.95); backdrop-filter: blur(15px); display: flex; padding: 12px; border-radius: 25px; border: 1px solid var(--border); z-index: 5000; }
+        .nav-item { flex: 1; text-align: center; color: #8b949e; text-decoration: none; font-size: 11px; }
+        .nav-item.active { color: var(--gold); }
+        .nav-item i { font-size: 22px; display: block; margin-bottom: 4px; }
+
+        .btn-action { width: 100%; padding: 15px; border-radius: 15px; border: none; font-weight: 900; cursor: pointer; font-family: 'Cairo'; }
+
+        #live-toast { position: fixed; bottom: 100px; left: 15px; z-index: 6000; pointer-events: none; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="live-toast"></div>
+
+    <div id="auth-screen" style="position:fixed; inset:0; background:var(--bg); z-index:9999; display:flex; align-items:center; justify-content:center; padding:25px;">
+        <div style="width:100%; max-width:380px; text-align:center;">
+            <div style="font-size:50px; color:var(--gold); font-weight:900; margin-bottom:10px;">ELITE</div>
+            <p style="font-size:12px; opacity:0.6;">أدخل معرف الحساب للبدء في جني الأرباح</p>
+            <input type="text" id="auser" style="background:#0d1117; border:1px solid var(--border); padding:18px; border-radius:15px; color:white; width:100%; margin:20px 0; text-align:center;" placeholder="أدخل اسمك أو الـ ID">
+            <button class="btn-action" style="background:var(--gold); color:#000;" onclick="handleAuth()">دخول آمن 🔒</button>
+            <p onclick="toggleAuth()" id="aswitch-btn" style="color:var(--main); margin-top:20px; font-size:13px;">ليس لديك حساب؟ سجل الآن</p>
+        </div>
+    </div>
+
+    <div id="main-app" style="display:none;">
+        <div class="status-header">
+            <div>
+                <small style="opacity:0.5;">حسابك الحالي:</small><br>
+                <span id="rank-name" class="rank-badge">...</span>
+            </div>
+            <div onclick="openSettings()" style="cursor:pointer; background:rgba(255,255,255,0.05); padding:10px; border-radius:12px; border:1px solid var(--border);">
+                <i class="fas fa-cog" style="color:var(--gold);"></i>
+            </div>
+        </div>
+
+        <div id="tab-free" class="section active"></div>
+        <div id="tab-vip" class="section">
+            <div id="lock-ui" style="display:none; text-align:center; padding:50px 20px;">
+                <i class="fas fa-crown" style="font-size:60px; color:var(--gold); opacity:0.2; margin-bottom:20px;"></i>
+                <h3 style="color:var(--gold);">منطقة النخبة 👑</h3>
+                <p style="font-size:12px; opacity:0.6; line-height:1.8;">هذه المنطقة مخصصة للحسابات الذهبية فقط. اشترك الآن وأزل الإعلانات نهائياً.</p>
+                <button class="btn-action" style="background:var(--gold); color:#000; margin-top:20px;" onclick="switchTab('tab-store')">ترقية الحساب</button>
+            </div>
+            <div id="vip-list"></div>
+        </div>
+
+        <div id="tab-store" class="section">
+            <h2 style="text-align:center; color:var(--gold); margin:20px 0 0;">عضويات السيطرة 🦅</h2>
+            <p style="text-align:center; font-size:11px; opacity:0.5; margin-bottom:20px;">اختر قوتك وابدأ جني الأرباح</p>
+            <div id="store-list"></div>
+        </div>
+
+        <nav>
+            <a href="#" class="nav-item active" onclick="switchTab('tab-free')"><i class="fas fa-bolt"></i>عام</a>
+            <a href="#" class="nav-item" onclick="switchTab('tab-vip')"><i class="fas fa-gem"></i>VIP</a>
+            <a href="#" class="nav-item" onclick="switchTab('tab-store')"><i class="fas fa-wallet"></i>المتجر</a>
+        </nav>
+    </div>
+
+    <div id="settings-popup" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:10000; padding:20px;">
+        <div class="card" style="border:1px solid var(--gold); margin-top:60px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+                <h3 style="margin:0; color:var(--gold);">الإعدادات</h3>
+                <i class="fas fa-times" onclick="closeSettings()" style="opacity:0.5;"></i>
+            </div>
+            <div style="background:#000; padding:15px; border-radius:15px; text-align:center; margin-bottom:20px;">
+                <small style="opacity:0.6;">إجمالي أرباحك اليوم (تقديري)</small>
+                <div style="font-size:24px; color:var(--green); font-weight:bold;">+ <span id="user-profit">0</span> ج.م</div>
+            </div>
+            <small style="opacity:0.5;">المعرف الشخصي (احفظه):</small>
+            <div style="background:#161b22; padding:12px; border-radius:10px; display:flex; justify-content:space-between; margin:10px 0 25px; border:1px solid var(--border);">
+                <code id="setting-id" style="color:var(--gold);">...</code>
+                <i class="fas fa-copy" onclick="copyId()" style="color:var(--main);"></i>
+            </div>
+            <button class="btn-action" style="background:#21262d; color:#fff; border:1px solid var(--border); margin-bottom:10px;" onclick="window.open('https://t.me/MaMA6d')">الدعم الفني 🛠️</button>
+            <button onclick="logout()" style="width:100%; background:transparent; border:1px solid var(--red); color:var(--red); padding:15px; border-radius:15px; font-weight:bold; margin-top:10px;">تسجيل خروج آمن</button>
+        </div>
+    </div>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyBFNs-ZY0EGy9yz18VBnf8QGn4zs4W0fM8", databaseURL: "https://fyydf-47201-default-rtdb.firebaseio.com" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let isVip = false, authMode = 'login';
+
+    // --- نظام الدخول والحماية ---
+    function handleAuth() {
+        const val = document.getElementById('auser').value.trim();
+        if(!val) return alert("أدخل البيانات المطلوبة");
+        
+        if(authMode === 'register') {
+            const newId = 'EL-' + Math.random().toString(36).substr(2, 5).toUpperCase();
+            db.ref('users/' + newId).set({ id: newId, name: val, vip_expires_at: 0 }).then(() => {
+                alert(`✅ تم التسجيل!\nID الخاص بك: ${newId}\n(انسخه واحفظه فوراً في نوتة خارجية)`);
+                go(newId);
+            });
+        } else {
+            db.ref('users/' + val).once('value', s => {
+                if(s.exists()) go(val); else alert("الـ ID غير مسجل لدينا!");
+            });
+        }
+    }
+    function go(id) { localStorage.setItem('id', id); location.reload(); }
+    function toggleAuth() { authMode = (authMode==='login')?'register':'login'; document.getElementById('aswitch-btn').innerText = (authMode==='login')?'ليس لديك حساب؟ سجل الآن':'عندك حساب؟ دخول'; }
+
+    window.onload = () => {
+        const id = localStorage.getItem('id');
+        if(id) db.ref('users/'+id).on('value', snap => {
+            if(snap.exists()){
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                isVip = snap.val().vip_expires_at > Date.now();
+                document.getElementById('rank-name').innerText = isVip ? 'رتبة النخبة الذهبية 👑' : 'الرتبة الفضية المحدودة';
+                document.getElementById('lock-ui').style.display = isVip ? 'none' : 'block';
+                db.ref('live_codes').on('value', s => render(s));
+            } else { localStorage.clear(); }
+        });
+        loadStore();
+    };
+
+    // --- نظام الأكواد والإعلانات ---
+    function render(snap) {
+        const f = document.getElementById('tab-free'), v = document.getElementById('vip-list');
+        f.innerHTML = v.innerHTML = '';
+        if(!snap.exists()) { f.innerHTML = v.innerHTML = '<p style="text-align:center; padding:50px; opacity:0.3;">جاري قنص الأكواد... 🎯</p>'; return; }
+        
+        snap.forEach(child => {
+            const c = child.val();
+            const locked = !isVip && c.type === 'vip';
+            const html = `
+                <div class="card ${c.type==='vip'?'vip-exclusive':''}">
+                    <div style="display:flex; justify-content:space-between; font-size:10px; opacity:0.5;"><span>${c.league}</span><span>SUCCESS: 99%</span></div>
+                    <div class="code-box ${locked?'blurred':''}">${locked?'ELITE':c.code}</div>
+                    <button class="btn-action" style="background:${locked?'var(--gold)':'#21262d'}; color:${locked?'#000':'#fff'};" onclick="handleCode('${c.code}', ${locked})">
+                        ${locked?'فتح الوصول الذهبي 🔓':'نسخ الكود 📋'}
+                    </button>
+                </div>`;
+            if(c.type === 'free') f.innerHTML += html; else v.innerHTML += html;
+        });
+    }
+
+    function handleCode(code, locked) {
+        if(!isVip) {
+            if(typeof window.showInterstitial === "function") window.showInterstitial();
+            if(locked) { switchTab('tab-store'); }
+            else { navigator.clipboard.writeText(code); alert("تم النسخ بنجاح! ✅"); }
+        } else {
+            navigator.clipboard.writeText(code);
+            alert("تم النسخ فوراً (ميزة النخبة نشطة) ✅");
+        }
+    }
+
+    // --- المتجر الملون والمميزات المتنوعة ---
+    function loadStore() {
+        const packs = [
+            {p: 250, n: '🔥 باقة "الطلقة"', d: '7 أيام', old: 350, color: '#ef4444', icon: 'fa-bolt', f: ['إزالة إعلانات النسخ', 'دخول قسم VIP الأساسي', 'توقعات يومية سريعة']},
+            {p: 400, n: '🎯 باقة "القناص"', d: '15 يوم', old: 650, color: '#f97316', icon: 'fa-crosshairs', f: ['نسبة نجاح 95%', 'دعم فني واتساب سريع', 'إزالة شاملة للإعلانات']},
+            {p: 800, n: '🐋 باقة "الحوت"', d: '30 يوم', old: 1400, color: '#3b82f6', icon: 'fa-fish', f: ['توصيات High Stake', 'تأمين خسارة 15%', 'جروب سري للمحترفين']},
+            {p: 1250, n: '🦅 باقة "الصقر"', d: '90 يوم', old: 2500, color: '#10b981', icon: 'fa-kiwi-bird', f: ['تحليل يدوي من خبراء', 'أولوية في الأكواد', 'هدايا ومسابقات شهرية']},
+            {p: 3350, n: '👑 باقة "الملك"', d: 'سنة كاملة', old: 6000, color: '#fbbf24', icon: 'fa-crown', f: ['إدارة حسابات كاملة', 'ضمان ربح تراكمي', 'عضوية مدى الحياة']}
+        ];
+        let html = '';
+        packs.forEach(p => {
+            html += `
+                <div class="pack-card" style="border: 1px solid ${p.color}44; background: linear-gradient(145deg, #0d1117, ${p.color}05);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; color:${p.color};"><i class="fas ${p.icon}"></i> ${p.n}</h3>
+                        <span style="background:${p.color}; color:#000; padding:2px 8px; border-radius:5px; font-size:9px; font-weight:900;">OFFER</span>
+                    </div>
+                    <small style="opacity:0.6;">الصلاحية: ${p.d}</small>
+                    <div style="margin:15px 0;">
+                        ${p.f.map(i => `<div class="feature-item"><i class="fas fa-check-circle" style="color:${p.color};"></i> ${i}</div>`).join('')}
+                    </div>
+                    <div class="price-big" style="color:${p.color};">${p.p} <small style="font-size:12px;">ج.م</small> <span class="old-price">${p.old} ج.م</span></div>
+                    <button class="btn-action" style="background:${p.color}; color:#000;" onclick="window.open('https://t.me/MaMA6d')">تفعيل الباقة الآن</button>
+                </div>`;
+        });
+        document.getElementById('store-list').innerHTML = html;
+    }
+
+    // --- الإعدادات والأسماء الشبابية ---
+    function openSettings() {
+        document.getElementById('setting-id').innerText = localStorage.getItem('id');
+        document.getElementById('user-profit').innerText = Math.floor(Math.random()*2000)+1000;
+        document.getElementById('settings-popup').style.display = 'block';
+    }
+    function closeSettings() { document.getElementById('settings-popup').style.display = 'none'; }
+    function logout() { if(confirm("هل قمت بحفظ الـ ID؟ ستمسح كل بياناتك.")){localStorage.clear(); location.reload();} }
+    function copyId() { navigator.clipboard.writeText(localStorage.getItem('id')); alert("تم النسخ بنجاح! ✅"); }
+    function switchTab(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    function generateYouthName() {
+        const f = ["زيزو", "بودي", "ميكا", "شيكو", "فارس", "لؤي", "بيبو", "جوكير", "مانو", "بوجي", "سوكا", "بندق"];
+        const l = ["العالمي", "السيطرة", "الروق", "القناص", "الحريف", "المجنون", "الأسد", "أباتشي", "الصاروخ"];
+        const acts = [
+            {t: "اشترك في باقة الملك 👑", c: "#fbbf24"},
+            {t: "كسب 1800 جنيه الآن 💰", c: "#2ecc71"},
+            {t: "انضم لجيش الحيتان 🐋", c: "#3b82f6"},
+            {t: "أزال الإعلانات نهائياً 🚫", c: "#e74c3c"}
+        ];
+        const n = f[Math.floor(Math.random()*f.length)] + " " + l[Math.floor(Math.random()*l.length)];
+        const a = acts[Math.floor(Math.random()*acts.length)];
+        return {name: n, act: a.t, color: a.c};
+    }
+
+    setInterval(() => {
+        const d = generateYouthName();
+        const div = document.createElement('div');
+        div.style.cssText = `background:rgba(13,17,23,0.95); color:white; padding:12px 18px; border-radius:15px; margin-bottom:10px; border-right:4px solid ${d.color}; font-size:11px; animation:fadeIn 0.5s forwards; box-shadow:0 8px 20px rgba(0,0,0,0.5);`;
+        div.innerHTML = `🔥 <b>${d.name}</b> <span style="color:${d.color}">${d.act}</span>`;
+        document.getElementById('live-toast').appendChild(div);
+        setTimeout(() => div.remove(), 5000);
+    }, 15000);
+</script>
+</body>
+</html>
